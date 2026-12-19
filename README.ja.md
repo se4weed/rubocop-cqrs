@@ -1,0 +1,117 @@
+# rubocop-cqrs
+
+[English](README.md)
+
+rubocop-cqrs は Rails のコントローラーから複雑な処理を切り出すためのカスタム Cop を2つ提供します。CQRS（Command Query Responsibility Segregation）に沿って、更新処理と読み取り処理を別々のクラスに分けます。
+
+- Command クラスには複雑な更新処理をまとめます。たとえば、注文の作成と在庫の確保を1つのトランザクションで行います。
+- Query クラスには複雑な読み取り処理をまとめます。たとえば、ダッシュボードに表示する注文情報と顧客情報を組み合わせます。
+
+単純な検索や更新はコントローラーで直接行えます。処理を切り出す目安として、次の2つの Cop がコントローラーを検査します。
+
+| Cop | 指摘する箇所 | 処理の移動先 |
+| --- | --- | --- |
+| `CQRS/ControllerTransaction` | `transaction` の呼び出し | `app/commands/` の Command クラス |
+| `CQRS/MultipleControllerModels` | 1つのメソッドで2種類以上のモデルを直接操作する箇所 | 読み取りは `app/queries/` の Query クラス、更新は `app/commands/` の Command クラス |
+
+## Rails アプリの配置例
+
+- `app/controllers/orders_controller.rb` でリクエストを受け取り、Command や Query を呼び出してレスポンスを返します。
+- `app/commands/create_order_command.rb` の `CreateOrderCommand` が更新とトランザクションを管理します。
+- `app/queries/order_index_query.rb` の `OrderIndexQuery` が複数のモデルからデータを取得します。
+
+Command と Query のクラス名や `.call` での呼び出し方は一例です。どちらの Cop も命名規則や呼び出し方を指定しません。
+
+## 導入
+
+RuboCop を導入済みの Rails アプリで次の手順を実行してください。
+
+1. [`.rubocop-cqrs.yml`](.rubocop-cqrs.yml) を Rails アプリのルートにコピーします。
+2. [`lib/rubocop/cop/cqrs/`](lib/rubocop/cop/cqrs/) にある2つの Ruby ファイルを、アプリ内の同じ相対パスにコピーします。
+3. アプリの `.rubocop.yml` の `inherit_from` に次の項目を追加します。
+
+```yaml
+inherit_from:
+  - .rubocop-cqrs.yml
+```
+
+設定ファイルの場所を基準にパスが決まります。`.rubocop-cqrs.yml` を別のディレクトリに置く場合は `Include` と `require` のパスを調整してください。
+
+Rails アプリのルートで次のコマンドを実行します。
+
+```sh
+bundle exec rubocop --only CQRS app/controllers
+```
+
+どちらの Cop も `app/controllers/` 配下の Ruby ファイルだけを検査します。コントローラーの concern や private メソッドも対象です。自動修正は行いません。
+
+## CQRS/ControllerTransaction
+
+レシーバーの有無や種類を問わず、すべての `transaction` 呼び出しを指摘します。どの更新を1つのトランザクションにまとめるかは Command クラスで決めます。
+
+```ruby
+# 違反
+def create
+  ApplicationRecord.transaction { Order.create!(order_params) }
+end
+
+# 許可
+def create
+  order = CreateOrderCommand.call(order_params)
+  render json: order, status: :created
+end
+```
+
+## CQRS/MultipleControllerModels
+
+メソッドごとに、Active Record の代表的なメソッドを直接呼び出したモデルの種類を数えます。同じモデルを何度使っても1種類です。2種類目以降は、各モデルが最初に現れた箇所を指摘します。
+
+メソッド内のブロックで使ったモデルもそのメソッドの集計に含めます。メソッドの外にある `before_action` などのブロックでは最も外側のブロックごとにモデルの種類を数えます。
+
+```ruby
+# 違反
+def index
+  @orders = Order.where(active: true)
+  @customers = Customer.all
+end
+
+# 許可
+def index
+  @orders, @customers = OrderIndexQuery.call
+end
+
+# 許可
+def show
+  @order = Order.preload(:items).eager_load(:customer).joins(:shop).find(params[:id])
+end
+```
+
+### 結合と関連の一括読み込み
+
+`preload`、`eager_load`、`includes`、`joins`、`left_joins`、`left_outer_joins` の引数に含まれるモデルは数えません。上の `show` で数えるのは `Order` だけです。同じメソッドで別に `Customer.find` を呼ぶと、2種類目のモデルとして `Customer` を指摘します。
+
+`Order.joins(:customer).merge(Customer.active)` では、`Customer.active` は `joins` の引数の外にあります。`active` を `AdditionalMethods` に追加すると `Customer` も数えます。
+
+### 独自のスコープと検査対象外の定数
+
+アプリの `.rubocop.yml` で、検査したい独自のスコープを `AdditionalMethods` に追加できます。モデル以外のクラスに Active Record と同名のメソッドがある場合は、クラス名を `IgnoredModels` に指定すると検査対象から外せます。
+
+```yaml
+CQRS/MultipleControllerModels:
+  AdditionalMethods: [published, active]
+  IgnoredModels: ['ExternalApi::Client']
+```
+
+### 検査の限界
+
+この Cop は定数名でモデルを区別します。SQL や Rails のモデル定義は解析しないため、単一テーブル継承（STI）で同じテーブルを使うモデルも別々に数えます。
+
+`current_user.orders` のように関連をたどる処理、変数を介した呼び出し、生 SQL、未登録の独自スコープは追跡できません。複数のメソッドやコールバックにまたがる参照もまとめて数えません。
+
+## テストの実行
+
+Ruby 3.3.8、RuboCop 1.39.0、Minitest で動作を確認しています。このリポジトリのルートで次のコマンドを実行してください。
+
+```sh
+ruby test/controller_cops_test.rb
+```

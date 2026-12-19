@@ -1,5 +1,7 @@
 # rubocop-cqrs
 
+[日本語](README.ja.md)
+
 These RuboCop cops help you move complex logic out of Rails controllers and
 into dedicated classes following Command Query Responsibility Segregation (CQRS).
 
