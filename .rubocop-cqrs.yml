@@ -1,0 +1,15 @@
+require:
+  - ./lib/rubocop/cop/cqrs/controller_transaction.rb
+  - ./lib/rubocop/cop/cqrs/multiple_controller_models.rb
+
+CQRS/ControllerTransaction:
+  Enabled: true
+  Include:
+    - '**/app/controllers/**/*.rb'
+
+CQRS/MultipleControllerModels:
+  Enabled: true
+  Include:
+    - '**/app/controllers/**/*.rb'
+  AdditionalMethods: []
+  IgnoredModels: []
