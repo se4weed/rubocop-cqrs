@@ -1,45 +1,57 @@
-# CQRS を使う Rails アプリ向けの Controller 検査
+# rubocop-cqrs
 
-## Rails アプリの配置例
+Two custom RuboCop cops help keep Rails controllers thin in applications that
+use Command Query Responsibility Segregation (CQRS).
 
-- `app/controllers/orders_controller.rb` でリクエストを受け、Command や Query を呼び出します。
-- `app/commands/create_order_command.rb` の `CreateOrderCommand` が更新とトランザクションを管理します。
-- `app/queries/order_index_query.rb` の `OrderIndexQuery` が複数モデルを使った検索を担当します。
+| Cop | What it flags | Where to move the logic |
+| --- | --- | --- |
+| `CQRS/ControllerTransaction` | Calls to `transaction` | A command in `app/commands/` |
+| `CQRS/MultipleControllerModels` | Direct access to more than one model in a method | A query in `app/queries/` for reads or a command in `app/commands/` for writes |
 
-この2つの Cop は `app/controllers/` 配下だけを検査します。
-Command と Query のクラス名や呼び出し方法は例で、命名規則は強制しません。
+Both cops check Ruby files under `app/controllers/`, including concerns and
+private methods. Neither cop supports autocorrection.
 
-## 導入
+## Installation
 
-RuboCop を導入済みの Rails アプリで、同梱の `.rubocop-cqrs.yml` を
-Rails ルートに、`lib/rubocop/cop/cqrs/` の2ファイルを同じ相対パスに配置します。
-既存の `.rubocop.yml` の `inherit_from` に次の項目を追加します。
+In a Rails application that already uses RuboCop, copy
+[`.rubocop-cqrs.yml`](.rubocop-cqrs.yml) to the application root and copy both
+Ruby files in [`lib/rubocop/cop/cqrs/`](lib/rubocop/cop/cqrs/) to the same
+relative path. If you move the configuration file, adjust its `require` and
+`Include` paths accordingly.
+
+Add the configuration file to the `inherit_from` list in your `.rubocop.yml`.
 
 ```yaml
 inherit_from:
   - .rubocop-cqrs.yml
 ```
 
+Run both cops from the application root.
+
 ```sh
 bundle exec rubocop --only CQRS app/controllers
 ```
 
-設定ファイルの位置を基準に Include が解決されるため、設定を別のディレクトリに移す場合は
-Include と require を調整してください。対象は app/controllers 以下の Ruby ファイルで、
-concerns と private メソッドを含みます。自動修正は行いません。
+## Example Rails layout
+
+- `app/controllers/orders_controller.rb` handles HTTP requests and responses.
+- `app/commands/create_order_command.rb` defines `CreateOrderCommand`, which manages writes and transactions.
+- `app/queries/order_index_query.rb` defines `OrderIndexQuery`, which reads from multiple models.
+
+The class names and `.call` convention are examples. The cops enforce neither.
 
 ## CQRS/ControllerTransaction
 
-レシーバーの有無や種類を問わず transaction 呼び出しを検出します。
-複数の更新をまとめる責務は Command に移します。
+This cop flags every call to `transaction`, including calls without an explicit
+receiver. Let the command decide which writes belong in the transaction.
 
 ```ruby
-# 違反
+# Flagged
 def create
   ApplicationRecord.transaction { Order.create!(order_params) }
 end
 
-# 許可
+# Allowed
 def create
   order = CreateOrderCommand.call(order_params)
   render json: order, status: :created
@@ -48,34 +60,46 @@ end
 
 ## CQRS/MultipleControllerModels
 
-メソッドごとに、Active Record の代表的なメソッドを直接呼ぶ定数名を数えます。
-2種類目以降の各モデルの初出を指摘します。メソッド内のブロックも合算します。
-メソッド外の before_action などは外側のブロック単位で集計します。
+This cop counts distinct constants that receive calls to recognized Active Record
+methods. It flags the first use of each additional model within a method.
+Repeated calls on the same model are allowed, including direct writes.
+
+Blocks inside a method share its count. Outside methods, each outermost block
+(such as a `before_action` block) has its own count.
 
 ```ruby
-# 違反
+# Flagged at Customer
 def index
   @orders = Order.where(active: true)
   @customers = Customer.all
 end
 
-# 許可
+# Allowed
 def index
   @orders, @customers = OrderIndexQuery.call
 end
 
-# 許可
+# Allowed because only Order counts
 def show
   @order = Order.preload(:items).eager_load(:customer).joins(:shop).find(params[:id])
 end
 ```
 
-preload、eager_load、includes、joins、left_joins、left_outer_joins の
-引数内は数えません。起点の Order は1種類と数え、別途 Customer.find を呼ぶと違反です。
-joins の後の merge(Customer.active) は結合の引数外なので、active を検査対象に
-追加した場合は Customer も数えます。
+### Joins and eager loading
 
-独自スコープや、同名のメソッドを持つモデル以外の定数は、アプリの .rubocop.yml で調整できます。
+The cop ignores expressions inside the arguments to `preload`, `eager_load`,
+`includes`, `joins`, `left_joins`, and `left_outer_joins`. The example above
+still counts `Order`, so a separate `Customer.find` in `show` would be flagged.
+
+In `Order.joins(:customer).merge(Customer.active)`, the call to `Customer.active`
+is outside the arguments to `joins`. It counts as a second model if you add
+`active` to `AdditionalMethods`.
+
+### Configuration
+
+Use `AdditionalMethods` to recognize custom scopes and `IgnoredModels` to skip
+constants that share method names with Active Record. Add these settings to
+your application's `.rubocop.yml`.
 
 ```yaml
 CQRS/MultipleControllerModels:
@@ -83,11 +107,21 @@ CQRS/MultipleControllerModels:
   IgnoredModels: ['ExternalApi::Client']
 ```
 
-SQL や Rails のモデル定義は解析しません。STI など同じテーブルの別モデルも別々に数えます。
-関連経由の current_user.orders、変数経由の呼び出し、生 SQL、未登録の独自スコープ、
-別メソッドやコールバックをまたぐ参照は追跡しません。単一モデルへの直接更新は許可します。
+### Limitations
 
-## テスト
+The cop uses constant names as a proxy for database tables. It does not inspect
+SQL or Rails model definitions. Two models that share a table through
+single-table inheritance (STI) count separately.
 
-Ruby 3.3.8、RuboCop 1.39.0、Minitest で確認しています。
-このディレクトリで `ruby test/controller_cops_test.rb` を実行します。
+The cop cannot track associations such as `current_user.orders`, calls through
+variables, raw SQL, or unregistered custom scopes. It also cannot combine model
+access across separate methods or callbacks.
+
+## Tests
+
+Tested with Ruby 3.3.8, RuboCop 1.39.0, and Minitest. Run the test suite from
+the repository root.
+
+```sh
+ruby test/controller_cops_test.rb
+```
