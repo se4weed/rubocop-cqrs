@@ -1,7 +1,15 @@
 # rubocop-cqrs
 
-Two custom RuboCop cops help keep Rails controllers thin in applications that
-use Command Query Responsibility Segregation (CQRS).
+These RuboCop cops help you move complex logic out of Rails controllers and
+into dedicated classes following Command Query Responsibility Segregation (CQRS).
+
+- **Command classes** in `app/commands/` coordinate changes to application state,
+  such as creating an order and reserving stock in one transaction.
+- **Query classes** in `app/queries/` handle complex reads, such as combining
+  order and customer data for a dashboard.
+
+Controllers can still handle simple lookups and writes directly. The cops flag
+two patterns that suggest a controller is taking on too much responsibility.
 
 | Cop | What it flags | Where to move the logic |
 | --- | --- | --- |
