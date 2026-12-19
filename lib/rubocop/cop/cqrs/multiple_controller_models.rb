@@ -7,7 +7,7 @@ module RuboCop
     module CQRS
       # Count independent Active Record query roots within each controller method.
       class MultipleControllerModels < Base
-        MSG = '%<first>s と %<other>s を直接操作しています。参照は Query、更新は Command に移してください。'
+        MSG = '%<first>s と %<other>s を直接操作しています。参照は app/queries/、更新は app/commands/ に移してください。'
         ASSOCIATIONS = %i[preload eager_load includes joins left_joins left_outer_joins].freeze
         METHODS = (ASSOCIATIONS + %i[
           all where rewhere invert_where unscoped select reselect distinct order reorder

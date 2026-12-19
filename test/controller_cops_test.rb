@@ -9,11 +9,11 @@ require 'json'
 class ControllerCopsTest < Minitest::Test
   CONFIG = File.expand_path('../.rubocop-cqrs.yml', __dir__)
 
-  def offenses(source, folder: 'controllers/admin', config: '')
+  def offenses(source, file: 'controllers/admin/posts_controller.rb', config: '')
     Dir.mktmpdir do |dir|
       Dir.chdir(dir) do
         prepare_project(config)
-        path = "app/#{folder}/posts_controller.rb"
+        path = "app/#{file}"
         FileUtils.mkdir_p(File.dirname(path))
         File.write(path, source)
         inspect_file(path)
@@ -100,9 +100,17 @@ class ControllerCopsTest < Minitest::Test
   end
 
   def test_commands_are_out_of_scope
-    assert_empty offenses(<<~RUBY, folder: 'commands')
+    assert_empty offenses(<<~RUBY, file: 'commands/create_post_command.rb')
       def call
         Post.transaction { User.find(1); Post.create! }
+      end
+    RUBY
+  end
+
+  def test_queries_are_out_of_scope
+    assert_empty offenses(<<~RUBY, file: 'queries/post_index_query.rb')
+      def call
+        ApplicationRecord.transaction { [Post.all, User.all] }
       end
     RUBY
   end

@@ -1,5 +1,14 @@
 # CQRS を使う Rails アプリ向けの Controller 検査
 
+## Rails アプリの配置例
+
+- `app/controllers/orders_controller.rb` でリクエストを受け、Command や Query を呼び出します。
+- `app/commands/create_order_command.rb` の `CreateOrderCommand` が更新とトランザクションを管理します。
+- `app/queries/order_index_query.rb` の `OrderIndexQuery` が複数モデルを使った検索を担当します。
+
+この2つの Cop は `app/controllers/` 配下だけを検査します。
+Command と Query のクラス名や呼び出し方法は例で、命名規則は強制しません。
+
 ## 導入
 
 RuboCop を導入済みの Rails アプリで、同梱の `.rubocop-cqrs.yml` を
