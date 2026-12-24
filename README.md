@@ -55,6 +55,8 @@ The class names and `.call` convention are examples. The cops enforce neither.
 This cop flags every call to `transaction`, including calls without an explicit
 receiver. Let the command decide which writes belong in the transaction.
 
+> Move this transaction out of the controller and into a command in app/commands/.
+
 ```ruby
 # Flagged
 def create
@@ -76,6 +78,9 @@ Repeated calls on the same model are allowed, including direct writes.
 
 Blocks inside a method share its count. Outside methods, each outermost block
 (such as a `before_action` block) has its own count.
+
+> The controller accesses Order and Customer directly. Move reads to a query in
+> app/queries/ and writes to a command in app/commands/.
 
 ```ruby
 # Flagged at Customer

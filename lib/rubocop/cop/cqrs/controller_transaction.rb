@@ -5,7 +5,7 @@ module RuboCop
     module CQRS
       # Keep the transaction boundary inside a command.
       class ControllerTransaction < Base
-        MSG = 'Controller で transaction を開始せず、app/commands/ の Command に移してください。'
+        MSG = 'Move this transaction out of the controller and into a command in app/commands/.'
         RESTRICT_ON_SEND = %i[transaction].freeze
 
         def on_send(node)

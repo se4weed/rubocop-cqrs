@@ -49,6 +49,8 @@ bundle exec rubocop --only CQRS app/controllers
 
 レシーバーの有無や種類を問わず、すべての `transaction` 呼び出しを指摘します。どの更新を1つのトランザクションにまとめるかは Command クラスで決めます。
 
+> Move this transaction out of the controller and into a command in app/commands/.
+
 ```ruby
 # 違反
 def create
@@ -67,6 +69,9 @@ end
 メソッドごとに、Active Record の代表的なメソッドを直接呼び出したモデルの種類を数えます。同じモデルを何度使っても1種類です。2種類目以降は、各モデルが最初に現れた箇所を指摘します。
 
 メソッド内のブロックで使ったモデルもそのメソッドの集計に含めます。メソッドの外にある `before_action` などのブロックでは最も外側のブロックごとにモデルの種類を数えます。
+
+> The controller accesses Order and Customer directly. Move reads to a query in
+> app/queries/ and writes to a command in app/commands/.
 
 ```ruby
 # 違反
