@@ -118,5 +118,7 @@ CQRS/MultipleControllerModels:
 Ruby 3.3.8、RuboCop 1.39.0、Minitest で動作を確認しています。このリポジトリのルートで次のコマンドを実行してください。
 
 ```sh
-ruby test/controller_cops_test.rb
+ruby -e 'Dir["test/*_test.rb"].sort.each { |file| require_relative file }'
 ```
+
+Cop ごとに実行する場合は、`ruby test/controller_transaction_test.rb` または `ruby test/multiple_controller_models_test.rb` を使います。

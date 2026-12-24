@@ -139,5 +139,8 @@ Tested with Ruby 3.3.8, RuboCop 1.39.0, and Minitest. Run the test suite from
 the repository root.
 
 ```sh
-ruby test/controller_cops_test.rb
+ruby -e 'Dir["test/*_test.rb"].sort.each { |file| require_relative file }'
 ```
+
+Run a single cop's tests with `ruby test/controller_transaction_test.rb` or
+`ruby test/multiple_controller_models_test.rb`.
