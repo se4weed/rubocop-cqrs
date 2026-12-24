@@ -34,7 +34,9 @@ class ControllerCopsTest < Minitest::Test
     end
     refute_includes errors, 'occurred while'
     JSON.parse(output).fetch('files').first.fetch('offenses').map do |offense|
-      [offense.fetch('cop_name'), offense.dig('location', 'line')]
+      cop_name = offense.fetch('cop_name')
+      assert_equal 'error', offense.fetch('severity') if cop_name == 'CQRS/MultipleControllerModels'
+      [cop_name, offense.dig('location', 'line')]
     end
   end
 
@@ -55,6 +57,34 @@ class ControllerCopsTest < Minitest::Test
         items.each { Admin::User.find_by(id: _1) }
         Admin::User.count
         Comment&.create!(params)
+      end
+    RUBY
+  end
+
+  def test_creating_distinct_models_without_a_transaction
+    expected = [3, 4].map { |line| ['CQRS/MultipleControllerModels', line] }
+    assert_equal expected, offenses(<<~RUBY)
+      def create
+        Order.create!(order_params)
+        Item.create!(item_params)
+        Shipment.new(shipment_params).save!
+      end
+    RUBY
+  end
+
+  def test_counts_a_constructor_followed_by_a_write
+    assert_equal [['CQRS/MultipleControllerModels', 5]], offenses(<<~RUBY)
+      def update
+        item = Item.find(params.expect(:id))
+        item.update!(attr)
+        Notifier.new(message: 'The item was updated').send!
+        ItemLogger.new(item: item, action: :update).create!
+      end
+
+      def publish
+        Item.find(params.expect(:id))
+        Item.update!(attr)
+        Notifier.new(message: 'The item was published').send!
       end
     RUBY
   end

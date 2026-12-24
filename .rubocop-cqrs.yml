@@ -9,6 +9,7 @@ CQRS/ControllerTransaction:
 
 CQRS/MultipleControllerModels:
   Enabled: true
+  Severity: error
   Include:
     - '**/app/controllers/**/*.rb'
   AdditionalMethods: []

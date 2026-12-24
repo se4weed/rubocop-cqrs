@@ -12,7 +12,7 @@ rubocop-cqrs は Rails のコントローラーから複雑な処理を切り出
 | Cop | 指摘する箇所 | 処理の移動先 |
 | --- | --- | --- |
 | `CQRS/ControllerTransaction` | `transaction` の呼び出し | `app/commands/` の Command クラス |
-| `CQRS/MultipleControllerModels` | 1つのメソッドで2種類以上のモデルを直接操作する箇所 | 読み取りは `app/queries/` の Query クラス、更新は `app/commands/` の Command クラス |
+| `CQRS/MultipleControllerModels` | 1つのメソッドで2種類以上のモデルを直接操作する箇所 | Model のメソッド、Command クラス、または Query クラス |
 
 ## Rails アプリの配置例
 
@@ -66,12 +66,12 @@ end
 
 ## CQRS/MultipleControllerModels
 
-メソッドごとに、Active Record の代表的なメソッドを直接呼び出したモデルの種類を数えます。同じモデルを何度使っても1種類です。2種類目以降は、各モデルが最初に現れた箇所を指摘します。
+メソッドごとに、Active Record の代表的な呼び出しに現れるモデル定数の種類を数えます。読み取りに加えて、`Item.create!` や `Item.new(item_params).save!` のような書き込みも対象です。同じモデルは何度使っても1種類です。2種類目以降は、各モデルが最初に現れた箇所をエラーとして指摘します。
 
 メソッド内のブロックで使ったモデルもそのメソッドの集計に含めます。メソッドの外にある `before_action` などのブロックでは最も外側のブロックごとにモデルの種類を数えます。
 
-> The controller accesses Order and Customer directly. Move reads to a query in
-> app/queries/ and writes to a command in app/commands/.
+> The controller accesses Order and Customer directly. Move this logic into a
+> model method, a command, or a query.
 
 ```ruby
 # 違反

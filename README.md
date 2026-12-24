@@ -16,7 +16,7 @@ two patterns that suggest a controller is taking on too much responsibility.
 | Cop | What it flags | Where to move the logic |
 | --- | --- | --- |
 | `CQRS/ControllerTransaction` | Calls to `transaction` | A command in `app/commands/` |
-| `CQRS/MultipleControllerModels` | Direct access to more than one model in a method | A query in `app/queries/` for reads or a command in `app/commands/` for writes |
+| `CQRS/MultipleControllerModels` | Direct access to more than one model in a method | A model method, a command, or a query |
 
 Both cops check Ruby files under `app/controllers/`, including concerns and
 private methods. Neither cop supports autocorrection.
@@ -72,15 +72,16 @@ end
 
 ## CQRS/MultipleControllerModels
 
-This cop counts distinct constants that receive calls to recognized Active Record
-methods. It flags the first use of each additional model within a method.
-Repeated calls on the same model are allowed, including direct writes.
+This cop counts distinct model constants used in recognized Active Record calls.
+It reports an error on the first use of each additional model within a method.
+Reads and writes both count, including direct writes such as `Item.create!` and
+`Item.new(item_params).save!`. Repeated calls on the same model are allowed.
 
 Blocks inside a method share its count. Outside methods, each outermost block
 (such as a `before_action` block) has its own count.
 
-> The controller accesses Order and Customer directly. Move reads to a query in
-> app/queries/ and writes to a command in app/commands/.
+> The controller accesses Order and Customer directly. Move this logic into a
+> model method, a command, or a query.
 
 ```ruby
 # Flagged at Customer

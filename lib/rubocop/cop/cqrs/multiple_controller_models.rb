@@ -5,11 +5,12 @@ require 'set'
 module RuboCop
   module Cop
     module CQRS
-      # Count independent Active Record query roots within each controller method.
+      # Count independent Active Record model accesses within each controller method.
       class MultipleControllerModels < Base
         MSG = 'The controller accesses %<first>s and %<other>s directly. ' \
-              'Move reads to a query in app/queries/ and writes to a command in app/commands/.'
+              'Move this logic into a model method, a command, or a query.'
         ASSOCIATIONS = %i[preload eager_load includes joins left_joins left_outer_joins].freeze
+        CONSTRUCTOR_WRITES = %i[create create! save save! update update!].freeze
         METHODS = (ASSOCIATIONS + %i[
           all where rewhere invert_where unscoped select reselect distinct order reorder
           group regroup having limit offset from lock readonly with extending none
@@ -32,8 +33,9 @@ module RuboCop
         end
 
         def on_send(node)
-          name = query_model(node)
-          return unless name
+          model = model_receiver(node)
+          name = model&.const_name&.delete_prefix('::')
+          return if !name || @ignored.include?(name)
 
           scope = enclosing_scope(node)
           return unless scope
@@ -41,17 +43,19 @@ module RuboCop
           models = (@models[scope] ||= Set.new)
           return unless models.add?(name) && models.size > 1
 
-          add_offense(node.receiver, message: format(MSG, first: models.first, other: name))
+          add_offense(model, message: format(MSG, first: models.first, other: name))
         end
         alias on_csend on_send
 
         private
 
-        def query_model(node)
-          return unless node.receiver&.const_type? && query_method?(node.method_name)
+        def model_receiver(node)
+          receiver = node.receiver
+          return receiver if receiver&.const_type? && query_method?(node.method_name)
+          return unless CONSTRUCTOR_WRITES.include?(node.method_name)
+          return unless receiver&.send_type? || receiver&.csend_type?
 
-          name = node.receiver.const_name&.delete_prefix('::')
-          name unless @ignored.include?(name)
+          receiver.receiver if receiver.method_name == :new && receiver.receiver&.const_type?
         end
 
         def query_method?(name)
