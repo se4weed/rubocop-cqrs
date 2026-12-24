@@ -23,9 +23,10 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
-
-      - name: Install test dependencies
-        run: gem install rubocop minitest --no-document
+          bundler-cache: true
 
       - name: Run tests
-        run: ruby -e 'Dir["test/*_test.rb"].sort.each { |file| require_relative file }'
+        run: bundle exec ruby -e 'Dir["test/*_test.rb"].sort.each { |file| require_relative file }'
+
+      - name: Build gem
+        run: gem build rubocop-rails-cqrs.gemspec --output "$RUNNER_TEMP/rubocop-rails-cqrs.gem"

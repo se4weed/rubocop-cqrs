@@ -1,8 +1,8 @@
-# rubocop-cqrs
+# rubocop-rails-cqrs
 
 [English](README.md)
 
-rubocop-cqrs は Rails のコントローラーから複雑な処理を切り出すためのカスタム Cop を2つ提供します。CQRS（Command Query Responsibility Segregation）に沿って、更新処理と読み取り処理を別々のクラスに分けます。
+rubocop-rails-cqrs は Rails のコントローラーから複雑な処理を切り出すためのカスタム Cop を2つ提供します。CQRS（Command Query Responsibility Segregation）に沿って、更新処理と読み取り処理を別々のクラスに分けます。
 
 - Command クラスには複雑な更新処理をまとめます。たとえば、注文の作成と在庫の確保を1つのトランザクションで行います。
 - Query クラスには複雑な読み取り処理をまとめます。たとえば、ダッシュボードに表示する注文情報と顧客情報を組み合わせます。
@@ -24,18 +24,20 @@ Command と Query のクラス名や `.call` での呼び出し方は一例で�
 
 ## 導入
 
-RuboCop を導入済みの Rails アプリで次の手順を実行してください。
+Rails アプリの `Gemfile` に追加します。プラグインには RuboCop 1.72 以降が必要です。
 
-1. [`.rubocop-cqrs.yml`](.rubocop-cqrs.yml) を Rails アプリのルートにコピーします。
-2. [`lib/rubocop/cop/cqrs/`](lib/rubocop/cop/cqrs/) にある2つの Ruby ファイルを、アプリ内の同じ相対パスにコピーします。
-3. アプリの `.rubocop.yml` の `inherit_from` に次の項目を追加します。
-
-```yaml
-inherit_from:
-  - .rubocop-cqrs.yml
+```ruby
+gem 'rubocop-rails-cqrs', group: :development, require: false
 ```
 
-設定ファイルの場所を基準にパスが決まります。`.rubocop-cqrs.yml` を別のディレクトリに置く場合は `Include` と `require` のパスを調整してください。
+`bundle install` を実行し、`.rubocop.yml` にプラグインを追加します。
+
+```yaml
+plugins:
+  - rubocop-rails-cqrs
+```
+
+以前 Cop をコピーして使っていた場合は、プラグインへの切り替え時に `inherit_from` から `.rubocop-cqrs.yml` を外してください。
 
 Rails アプリのルートで次のコマンドを実行します。
 
@@ -115,10 +117,23 @@ CQRS/MultipleControllerModels:
 
 ## テストの実行
 
-Ruby 3.3.8、RuboCop 1.39.0、Minitest で動作を確認しています。このリポジトリのルートで次のコマンドを実行してください。
+このリポジトリのルートで次のコマンドを実行してください。
 
 ```sh
-ruby -e 'Dir["test/*_test.rb"].sort.each { |file| require_relative file }'
+bundle install
+bundle exec ruby -e 'Dir["test/*_test.rb"].sort.each { |file| require_relative file }'
 ```
 
-Cop ごとに実行する場合は、`ruby test/controller_transaction_test.rb` または `ruby test/multiple_controller_models_test.rb` を使います。
+Cop ごとに実行する場合は、`bundle exec ruby test/controller_transaction_test.rb` または `bundle exec ruby test/multiple_controller_models_test.rb` を使います。
+
+## gem のビルド
+
+```sh
+gem build rubocop-rails-cqrs.gemspec
+```
+
+ローカルのチェックアウトをアプリで試す場合は、`Gemfile` の gem 指定に `path: '../rubocop-rails-cqrs'` を追加して `bundle install` を実行してください。
+
+## ライセンス
+
+[MIT ライセンス](LICENSE)で配布します。

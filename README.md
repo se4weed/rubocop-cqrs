@@ -1,4 +1,4 @@
-# rubocop-cqrs
+# rubocop-rails-cqrs
 
 [日本語](README.ja.md)
 
@@ -23,18 +23,22 @@ private methods. Neither cop supports autocorrection.
 
 ## Installation
 
-In a Rails application that already uses RuboCop, copy
-[`.rubocop-cqrs.yml`](.rubocop-cqrs.yml) to the application root and copy both
-Ruby files in [`lib/rubocop/cop/cqrs/`](lib/rubocop/cop/cqrs/) to the same
-relative path. If you move the configuration file, adjust its `require` and
-`Include` paths accordingly.
+Add the gem to your application's `Gemfile`. The plugin requires RuboCop 1.72
+or later.
 
-Add the configuration file to the `inherit_from` list in your `.rubocop.yml`.
+```ruby
+gem 'rubocop-rails-cqrs', group: :development, require: false
+```
+
+Run `bundle install` and add the plugin to `.rubocop.yml`.
 
 ```yaml
-inherit_from:
-  - .rubocop-cqrs.yml
+plugins:
+  - rubocop-rails-cqrs
 ```
+
+If you previously copied the cops into your application, remove
+`.rubocop-cqrs.yml` from `inherit_from` when switching to the plugin.
 
 Run both cops from the application root.
 
@@ -135,12 +139,25 @@ access across separate methods or callbacks.
 
 ## Tests
 
-Tested with Ruby 3.3.8, RuboCop 1.39.0, and Minitest. Run the test suite from
-the repository root.
+Run the test suite from the repository root.
 
 ```sh
-ruby -e 'Dir["test/*_test.rb"].sort.each { |file| require_relative file }'
+bundle install
+bundle exec ruby -e 'Dir["test/*_test.rb"].sort.each { |file| require_relative file }'
 ```
 
-Run a single cop's tests with `ruby test/controller_transaction_test.rb` or
-`ruby test/multiple_controller_models_test.rb`.
+Run a single cop's tests with `bundle exec ruby test/controller_transaction_test.rb`
+or `bundle exec ruby test/multiple_controller_models_test.rb`.
+
+## Building the gem
+
+```sh
+gem build rubocop-rails-cqrs.gemspec
+```
+
+To try a local checkout in an application, add `path: '../rubocop-rails-cqrs'` to
+the Gemfile entry and run `bundle install`.
+
+## License
+
+Released under the [MIT License](LICENSE).

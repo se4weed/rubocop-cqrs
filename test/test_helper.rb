@@ -7,8 +7,6 @@ require 'fileutils'
 require 'json'
 
 class RuboCopTest < Minitest::Test
-  CONFIG = File.expand_path('../.rubocop-cqrs.yml', __dir__)
-
   private
 
   def offense_lines(source, **options)
@@ -28,9 +26,7 @@ class RuboCopTest < Minitest::Test
   end
 
   def prepare_project(config)
-    FileUtils.cp(CONFIG, '.')
-    FileUtils.cp_r(File.join(File.dirname(CONFIG), 'lib'), '.')
-    File.write('.rubocop.yml', "inherit_from: .rubocop-cqrs.yml\n#{config}")
+    File.write('.rubocop.yml', "plugins:\n  - rubocop-rails-cqrs\n#{config}")
   end
 
   def inspect_file(path)
