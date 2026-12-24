@@ -23,14 +23,24 @@ private methods. Neither cop supports autocorrection.
 
 ## Installation
 
-Add the gem to your application's `Gemfile`. The plugin requires RuboCop 1.72
-or later.
+Requires Ruby 2.7 or later and RuboCop 1.72 or later in the 1.x series.
+[RubyGems.org](https://rubygems.org/gems/rubocop-rails-cqrs)
+
+### Bundler
+
+Add the gem to your application's `Gemfile`.
 
 ```ruby
 gem 'rubocop-rails-cqrs', group: :development, require: false
 ```
 
-Run `bundle install` and add the plugin to `.rubocop.yml`.
+Install the gem.
+
+```sh
+bundle install
+```
+
+Enable the plugin in `.rubocop.yml`.
 
 ```yaml
 plugins:
@@ -44,6 +54,19 @@ Run both cops from the application root.
 
 ```sh
 bundle exec rubocop --only CQRS app/controllers
+```
+
+### RubyGems CLI
+
+```sh
+gem install rubocop-rails-cqrs
+```
+
+Add the same `plugins` entry to `.rubocop.yml` and run RuboCop from the
+application root.
+
+```sh
+rubocop --only CQRS app/controllers
 ```
 
 ## Example Rails layout

@@ -24,13 +24,24 @@ Command と Query のクラス名や `.call` での呼び出し方は一例で�
 
 ## 導入
 
-Rails アプリの `Gemfile` に追加します。プラグインには RuboCop 1.72 以降が必要です。
+Ruby 2.7 以降と、RuboCop 1.72 以降の 1.x 系が必要です。
+[RubyGems.org](https://rubygems.org/gems/rubocop-rails-cqrs)
+
+### Bundler
+
+Rails アプリの `Gemfile` に追加します。
 
 ```ruby
 gem 'rubocop-rails-cqrs', group: :development, require: false
 ```
 
-`bundle install` を実行し、`.rubocop.yml` にプラグインを追加します。
+gem をインストールします。
+
+```sh
+bundle install
+```
+
+`.rubocop.yml` にプラグインを追加します。
 
 ```yaml
 plugins:
@@ -43,6 +54,18 @@ Rails アプリのルートで次のコマンドを実行します。
 
 ```sh
 bundle exec rubocop --only CQRS app/controllers
+```
+
+### RubyGems CLI
+
+```sh
+gem install rubocop-rails-cqrs
+```
+
+`.rubocop.yml` に同じ `plugins` の設定を追加し、アプリのルートで実行します。
+
+```sh
+rubocop --only CQRS app/controllers
 ```
 
 どちらの Cop も `app/controllers/` 配下の Ruby ファイルだけを検査します。コントローラーの concern や private メソッドも対象です。自動修正は行いません。
